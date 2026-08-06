@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>세계 여러 나라 초성 퀴즈 - 단일 파일 HTML (GitHub Pages 완벽 대응)</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.4/dist/confetti.browser.min.js"></script>
+  <!-- Firebase Compat SDKs for Realtime Database -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+  <style>
+    @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+    body {
+      font-family: 'Pretendard', sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+  </style>
+</head>
+<body class="bg-yellow-50 min-h-screen text-gray-900 flex flex-col border-[8px] sm:border-[16px] border-orange-200">
+
+  <!-- 교실 TV 전용 대시보드 화면 (?board=1 시 노출) -->
+  <div id="screen-tv" class="hidden min-h-screen bg-gradient-to-b from-yellow-100 via-orange-100 to-amber-200 p-4 sm:p-8 flex flex-col justify-between">
+    <!-- TV 상단 헤더 -->
+    <header class="bg-white/95 backdrop-blur-md rounded-3xl p-6 border-4 border-amber-400 shadow-2xl flex flex-col md:flex-row items-center justify-between gap-4 mb-4">
+      <div class="flex items-center gap-4">
+        <div class="w-16 h-16 bg-amber-400 text-amber-950 rounded-2xl border-4 border-amber-500 shadow-lg flex items-center justify-center text-4xl animate-bounce">
+          👑
+        </div>
+        <div>
+          <h1 class="text-3xl sm:text-5xl font-black text-orange-600 tracking-tight flex items-center gap-3">
+            📺 교실 TV <span class="text-red-500 bg-yellow-100 px-4 py-1 rounded-2xl border-4 border-red-400">실시간 순위표</span>
+          </h1>
+          <p class="text-sm sm:text-base font-black text-orange-950 mt-1">
+            세계 나라 초성 퀴즈 실시간 리더보드 ✈️
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-4">
+        <div class="bg-orange-50 px-5 py-3 rounded-2xl border-3 border-orange-300 shadow-sm text-center">
+          <div class="text-xs font-black text-orange-600">실시간 연결 상태</div>
+          <div id="tv-status" class="text-base font-black text-green-600 flex items-center gap-1.5 justify-center">
+            <span class="w-3 h-3 bg-green-500 rounded-full animate-ping"></span> 실시간 동기화중
+          </div>
+        </div>
+        <a href="index.html" class="px-5 py-3 bg-green-500 hover:bg-green-600 text-white font-black text-base rounded-2xl border-3 border-green-600 shadow-md transition">
+          퀴즈 참가하기 🚀
+        </a>
+      </div>
+    </header>
+
+    <!-- TV 티커 알림 -->
+    <div class="w-full">
+      <div id="tv-ticker" class="bg-red-500 text-white font-black text-xl sm:text-2xl py-3 px-6 rounded-2xl border-4 border-red-600 shadow-lg mb-4 animate-pulse text-center">
+        🔥 도전 대기 중! 60초 초성 퀴즈에 참여하고 왕관 👑 을 차지하세요!
+      </div>
+    </div>
+
+    <!-- TV 1위~3위 포디움 -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6 flex-grow">
+      <!-- 2위 -->
+      <div class="order-2 lg:order-1 flex flex-col justify-end">
+        <div class="bg-white rounded-[36px] border-b-[10px] border-slate-300 border-4 border-slate-200 p-6 shadow-xl text-center flex flex-col items-center">
+          <div class="w-20 h-20 bg-slate-100 rounded-3xl border-4 border-slate-300 flex items-center justify-center text-4xl mb-3 shadow-md">🥈</div>
+          <span class="px-4 py-1 bg-slate-200 text-slate-800 rounded-full font-black text-sm mb-2">2위 🥈</span>
+          <h3 id="tv-name-2" class="text-3xl font-black text-gray-900 mb-2">-</h3>
+          <div id="tv-score-2" class="bg-slate-50 text-slate-900 w-full py-3 rounded-2xl font-black text-3xl border-2 border-slate-200">0점</div>
+        </div>
+      </div>
+
+      <!-- 1위 (왕관) -->
+      <div class="order-1 lg:order-2 flex flex-col justify-end">
+        <div class="bg-gradient-to-b from-yellow-300 to-amber-400 rounded-[44px] border-b-[12px] border-amber-600 border-4 border-amber-500 p-8 shadow-2xl text-center relative flex flex-col items-center transform lg:-translate-y-4">
+          <div class="absolute -top-7 text-7xl animate-bounce">👑</div>
+          <div class="w-28 h-28 bg-white rounded-full border-4 border-amber-600 flex items-center justify-center text-6xl mb-4 shadow-xl">👑</div>
+          <span class="px-5 py-1.5 bg-red-500 text-white rounded-full font-black text-base shadow-md mb-2">🏆 전교 1위 챔피언!</span>
+          <h2 id="tv-name-1" class="text-4xl sm:text-5xl font-black text-amber-950 mb-3 drop-shadow-sm">-</h2>
+          <div id="tv-score-1" class="bg-white text-orange-600 w-full py-4 rounded-3xl font-black text-4xl sm:text-5xl border-4 border-amber-500 shadow-inner">0점</div>
+        </div>
+      </div>
+
+      <!-- 3위 -->
+      <div class="order-3 flex flex-col justify-end">
+        <div class="bg-white rounded-[36px] border-b-[10px] border-amber-800/20 border-4 border-amber-700/30 p-6 shadow-xl text-center flex flex-col items-center">
+          <div class="w-20 h-20 bg-amber-100 rounded-3xl border-4 border-amber-600/30 flex items-center justify-center text-4xl mb-3 shadow-md">🥉</div>
+          <span class="px-4 py-1 bg-amber-100 text-amber-900 rounded-full font-black text-sm mb-2">3위 🥉</span>
+          <h3 id="tv-name-3" class="text-3xl font-black text-gray-900 mb-2">-</h3>
+          <div id="tv-score-3" class="bg-amber-50 text-amber-950 w-full py-3 rounded-2xl font-black text-3xl border-2 border-amber-200">0점</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TV 4~10위 그리드 -->
+    <div class="bg-white rounded-[32px] border-4 border-amber-300 p-6 shadow-xl">
+      <h4 class="text-xl font-black text-gray-800 mb-4 flex items-center gap-2">🎖️ Top 4 ~ 10위 랭킹</h4>
+      <div id="tv-rest-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <!-- JS 생성 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- 일반 메인 앱 영역 -->
+  <div id="app-container" class="flex flex-col flex-grow">
+    <!-- 상단 헤더 -->
+    <header class="w-full bg-yellow-100 border-b-8 border-orange-300 shadow-md px-4 py-4 sm:px-8 sticky top-0 z-30">
+      <div class="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+        <div class="flex items-center gap-3 cursor-pointer" onclick="switchMode('speed')">
+          <div class="w-14 h-14 bg-white rounded-3xl border-4 border-orange-400 shadow-md flex items-center justify-center text-3xl sm:text-4xl animate-bounce">
+            🌍
+          </div>
+          <div>
+            <h1 class="text-2xl sm:text-3xl font-black text-orange-600 tracking-tight flex items-center gap-2">
+              세계 나라 <span class="text-red-500 bg-white px-3 py-1 rounded-2xl border-4 border-red-400 shadow-sm">초성 퀴즈</span>
+            </h1>
+            <p class="text-xs sm:text-sm font-bold text-orange-800">초등 2학년을 위한 신나는 세계 탐험대 ✈️</p>
+          </div>
+        </div>
+
+        <!-- 타이머 및 점수 -->
+        <div id="header-stats" class="flex items-center gap-4">
+          <div class="bg-white rounded-3xl border-4 border-blue-400 px-5 py-2 shadow-lg flex flex-col items-center min-w-[110px]">
+            <p class="text-blue-500 font-bold text-xs uppercase tracking-wider">⏱️ 남은 시간</p>
+            <div class="flex items-baseline gap-1">
+              <span id="timer-val" class="text-3xl font-black text-gray-800 tabular-nums">60</span>
+              <span class="text-xs font-bold text-gray-500">초</span>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-3xl border-4 border-red-400 px-5 py-2 shadow-lg flex flex-col items-center min-w-[110px]">
+            <p class="text-red-500 font-bold text-xs uppercase tracking-wider">⭐ 내 점수</p>
+            <div class="flex items-baseline gap-1">
+              <span id="score-val" class="text-3xl font-black text-gray-800 tabular-nums">0</span>
+              <span class="text-xs font-bold text-gray-500">점</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 모드 전환 버튼 -->
+        <div class="flex items-center gap-2">
+          <button onclick="switchMode('speed')" id="btn-mode-speed" class="px-3.5 py-2.5 rounded-2xl font-black text-xs sm:text-sm border-4 bg-amber-500 text-white border-amber-600 shadow-[0_4px_0_#b45309]">
+            ⚡ 60초 스피드!
+          </button>
+          <button onclick="switchMode('practice')" id="btn-mode-practice" class="px-3.5 py-2.5 rounded-2xl font-black text-xs sm:text-sm border-4 bg-white text-blue-900 border-blue-300 hover:bg-blue-50 shadow-[0_4px_0_#93c5fd]">
+            ✨ 연습하기
+          </button>
+          <button onclick="switchMode('encyclopedia')" id="btn-mode-encyclopedia" class="px-3.5 py-2.5 rounded-2xl font-black text-xs sm:text-sm border-4 bg-white text-green-900 border-green-300 hover:bg-green-50 shadow-[0_4px_0_#86efac]">
+            📖 나라 도감
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 메인 콘텐츠 영역 -->
+    <main class="container mx-auto px-4 py-6 flex-grow max-w-4xl">
+
+      <!-- 1. 게임 시작 대기 화면 -->
+      <div id="screen-start" class="bg-white rounded-[40px] border-b-[12px] border-gray-200 p-6 sm:p-10 shadow-2xl border-4 border-orange-100 text-center flex flex-col items-center relative my-4">
+        <div class="text-6xl mb-3 animate-bounce">🌍</div>
+        <h2 class="text-3xl sm:text-4xl font-black text-orange-600 mb-2">
+          세계 여러 나라 <span class="text-red-500 bg-white px-3 py-0.5 rounded-2xl border-3 border-red-300">초성 퀴즈!</span>
+        </h2>
+        <p class="text-orange-950 font-bold text-base sm:text-lg mb-6 leading-relaxed">
+          음식과 명소 힌트를 보고 나라 이름을 맞혀보세요!<br>
+          60초 동안 몇 문제나 맞힐 수 있을까요? ✈️
+        </p>
+
+        <!-- 닉네임 입력 카드 (실명 금지 안내) -->
+        <div class="w-full max-w-md bg-orange-50 border-3 border-orange-300 rounded-3xl p-4 sm:p-5 mb-6 text-left shadow-inner">
+          <div class="flex items-center justify-between mb-2">
+            <label class="text-sm font-black text-orange-950 flex items-center gap-1">
+              👤 탐험가 닉네임 (별명):
+            </label>
+            <span class="text-[11px] font-black text-red-600 bg-red-100 px-2 py-0.5 rounded-full border border-red-300">
+              ⚠️ 실명 금지!
+            </span>
+          </div>
+
+          <input type="text" id="nickname-input" maxlength="10" placeholder="별명을 적어주세요 (예: 초코송이)" class="w-full px-4 py-3 bg-white border-3 border-orange-300 rounded-2xl text-lg font-black text-orange-950 focus:outline-none focus:ring-4 focus:ring-orange-200 shadow-sm">
+
+          <!-- 추천 별명 태그 -->
+          <div class="flex flex-wrap items-center gap-1.5 mt-2.5">
+            <span class="text-[11px] font-bold text-orange-800">추천 별명:</span>
+            <button type="button" onclick="setPresetNickname('초코송이')" class="px-2.5 py-1 bg-white hover:bg-orange-100 text-orange-900 border border-orange-300 font-black text-xs rounded-xl shadow-xs">초코송이 🍫</button>
+            <button type="button" onclick="setPresetNickname('나라박사')" class="px-2.5 py-1 bg-white hover:bg-orange-100 text-orange-900 border border-orange-300 font-black text-xs rounded-xl shadow-xs">나라박사 🎓</button>
+            <button type="button" onclick="setPresetNickname('우주탐험가')" class="px-2.5 py-1 bg-white hover:bg-orange-100 text-orange-900 border border-orange-300 font-black text-xs rounded-xl shadow-xs">우주탐험가 🚀</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4 w-full max-w-md mb-6">
+          <div class="bg-orange-50 p-4 rounded-3xl border-3 border-orange-200 text-left flex items-center gap-3">
+            <span class="text-3xl">⏱️</span>
+            <div>
+              <div class="text-xs font-black text-orange-600">제한시간</div>
+              <div class="text-base font-black text-orange-950">60초 스피드!</div>
+            </div>
+          </div>
+          <div class="bg-orange-50 p-4 rounded-3xl border-3 border-orange-200 text-left flex items-center gap-3">
+            <span class="text-3xl">⭐</span>
+            <div>
+              <div class="text-xs font-black text-orange-600">점수 보너스</div>
+              <div class="text-base font-black text-orange-950">정답당 +10점!</div>
+            </div>
+          </div>
+        </div>
+
+        <button onclick="startGame()" class="w-full max-w-md py-5 bg-green-500 hover:bg-green-600 text-white font-black text-2xl sm:text-3xl rounded-3xl shadow-[0_8px_0_#15803d] active:shadow-none border-4 border-green-600 transition active:translate-y-2">
+          🚀 60초 게임 시작하기!
+        </button>
+      </div>
+
+      <!-- 2. 퀴즈 진행 화면 -->
+      <div id="screen-quiz" class="hidden bg-white rounded-[32px] sm:rounded-[40px] border-b-[10px] border-gray-200 p-4 sm:p-6 shadow-xl border-4 border-orange-100 flex flex-col items-center relative">
+        <div class="w-full flex items-center justify-between mb-1">
+          <span id="quiz-continent" class="px-3.5 py-1.5 bg-yellow-100 border-3 border-yellow-400 text-yellow-900 rounded-2xl font-black text-xs sm:text-sm">
+            🌏 아시아 대륙
+          </span>
+          <button onclick="speakHint()" class="p-2 bg-blue-100 hover:bg-blue-200 text-blue-900 rounded-2xl border-3 border-blue-300 font-black text-xs flex items-center gap-1 shadow-sm">
+            🔊 음성 힌트
+          </button>
+        </div>
+
+        <p class="text-base sm:text-xl font-black text-gray-500 mb-2 text-center">
+          초성 힌트를 보고 정답 나라를 터치해보세요!
+        </p>
+
+        <!-- 초성 카드 영역 -->
+        <div id="consonant-boxes" class="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3.5 my-1"></div>
+
+        <!-- 힌트 3종 -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 w-full my-3">
+          <div class="flex flex-col items-center justify-center bg-orange-50 p-2.5 rounded-2xl border-3 border-orange-200">
+            <div class="text-2xl mb-0.5">🍔</div>
+            <span class="text-[11px] font-black text-orange-600">대표 음식</span>
+            <span id="hint-food" class="text-sm sm:text-base font-black text-orange-950 text-center">-</span>
+          </div>
+          <div class="flex flex-col items-center justify-center bg-indigo-50 p-2.5 rounded-2xl border-3 border-indigo-200">
+            <div class="text-2xl mb-0.5">🗽</div>
+            <span class="text-[11px] font-black text-indigo-600">명소 & 문화</span>
+            <span id="hint-landmark" class="text-sm sm:text-base font-black text-indigo-950 text-center">-</span>
+          </div>
+          <div class="flex flex-col items-center justify-center bg-red-50 p-2.5 rounded-2xl border-3 border-red-200">
+            <div class="text-2xl mb-0.5">🐯</div>
+            <span class="text-[11px] font-black text-red-600">동물 / 상징</span>
+            <span id="hint-animal" class="text-sm sm:text-base font-black text-red-950 text-center">-</span>
+          </div>
+        </div>
+
+        <div id="quiz-feedback" class="hidden w-full text-white font-black text-xl text-center py-3 rounded-2xl my-2 border-4 animate-bounce"></div>
+
+        <!-- 터치 단어 카드 (2x2) -->
+        <div class="w-full bg-yellow-100/90 border-4 border-amber-300 rounded-3xl p-3 shadow-md mt-1">
+          <p class="text-xs sm:text-sm font-black text-amber-900 mb-2 text-center">👉 터치해서 정답 나라를 골라보세요!</p>
+          <div id="choice-buttons" class="grid grid-cols-2 gap-2.5"></div>
+        </div>
+
+        <!-- 정답 직접 입력 폼 -->
+        <form id="quiz-form" onsubmit="submitAnswer(event)" class="w-full mt-3 flex gap-2">
+          <input type="text" id="answer-input" placeholder="직접 입력하거나 위 버튼을 터치하세요!" class="w-full px-4 py-2 bg-yellow-50 border-3 border-orange-300 rounded-2xl text-base font-black text-orange-950 focus:outline-none focus:ring-3 focus:ring-orange-200 text-center sm:text-left shadow-inner">
+          <button type="submit" class="px-6 py-2 bg-green-500 hover:bg-green-600 text-white font-black text-base rounded-2xl shadow-[0_4px_0_#15803d] border-3 border-green-600 transition active:translate-y-1 whitespace-nowrap">
+            제출 🚀
+          </button>
+        </form>
+      </div>
+
+      <!-- 3. 나라 도감 화면 -->
+      <div id="screen-encyclopedia" class="hidden space-y-4">
+        <div class="bg-green-500 text-white rounded-[32px] p-6 shadow-xl border-4 border-green-600 flex items-center justify-between">
+          <div>
+            <h2 class="text-2xl sm:text-3xl font-black">세계 여러 나라 도감 📖</h2>
+            <p class="text-green-100 font-bold text-sm">나라별 대표 음식, 문화, 멋진 명소를 공부해보아요!</p>
+          </div>
+          <div class="bg-white text-green-900 px-4 py-2 rounded-2xl font-black text-sm">총 18개국</div>
+        </div>
+        <div id="encyclopedia-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+
+      <!-- 실시간 리더보드 섹션 (퀴즈 아래 배치) -->
+      <section id="leaderboard-section" class="w-full max-w-4xl mx-auto my-8">
+        <div class="bg-white rounded-[36px] sm:rounded-[44px] border-b-[10px] border-gray-200 border-4 border-amber-200 p-5 sm:p-8 shadow-xl relative overflow-hidden">
+          <div class="flex flex-col sm:flex-row items-center justify-between gap-4 mb-6 border-b-4 border-amber-100 pb-5">
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 bg-amber-400 text-amber-950 rounded-2xl flex items-center justify-center text-2xl border-3 border-amber-500 shadow-md">
+                👑
+              </div>
+              <div>
+                <div class="flex items-center gap-2">
+                  <h3 class="text-2xl sm:text-3xl font-black text-orange-600 tracking-tight">
+                    실시간 순위표 TOP 10
+                  </h3>
+                  <span class="px-2.5 py-0.5 bg-red-500 text-white font-black text-xs rounded-full animate-pulse">
+                    🔥 LIVE
+                  </span>
+                </div>
+                <p class="text-xs sm:text-sm font-bold text-amber-800">
+                  Firebase 실시간 데이터베이스로 즉시 갱신됩니다! 🚀
+                </p>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <a href="?board=1" target="_blank" class="px-3.5 py-2 bg-indigo-500 hover:bg-indigo-600 text-white font-black text-xs sm:text-sm rounded-2xl shadow-[0_4px_0_#3730a3] border-2 border-indigo-600 transition">
+                📺 교실 TV 모드
+              </a>
+            </div>
+          </div>
+
+          <!-- 1위 왕관 스포트라이트 카드 -->
+          <div id="spotlight-card" class="bg-gradient-to-r from-yellow-300 via-amber-300 to-orange-300 rounded-3xl p-4 sm:p-5 border-4 border-amber-400 shadow-lg mb-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-4 text-center sm:text-left">
+              <div class="w-16 h-16 bg-white/90 backdrop-blur-md rounded-2xl border-4 border-amber-500 flex items-center justify-center text-4xl shadow-inner">
+                👑
+              </div>
+              <div>
+                <span class="text-xs font-black text-amber-900 bg-white/60 px-3 py-0.5 rounded-full border border-amber-400/50">
+                  현재 1등 챔피언 명예의 전당
+                </span>
+                <h4 id="spotlight-name" class="text-2xl sm:text-3xl font-black text-amber-950 mt-1">도전 대기중</h4>
+              </div>
+            </div>
+            <div class="bg-white text-amber-950 px-6 py-3 rounded-2xl border-3 border-amber-400 shadow-md text-center min-w-[130px]">
+              <div class="text-xs font-black text-amber-700">최고 점수</div>
+              <div id="spotlight-score" class="text-3xl sm:text-4xl font-black text-orange-600">0점</div>
+            </div>
+          </div>
+
+          <!-- Top 10 순위 리스트 -->
+          <div id="leaderboard-list" class="space-y-2.5">
+            <!-- JS 생성 -->
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- 최종 결과 모달 -->
+  <div id="modal-result" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-white rounded-[40px] max-w-lg w-full p-8 shadow-2xl border-[6px] border-amber-400 text-center animate-in zoom-in">
+      <div class="text-6xl mb-2 animate-bounce">👑</div>
+      <h2 id="result-title" class="text-4xl font-black text-gray-900 mb-2">세계 여행 왕!</h2>
+      <p id="result-desc" class="text-amber-900 font-bold text-sm bg-amber-100 px-4 py-1.5 rounded-2xl border border-amber-300 inline-block mb-4">
+        위대한 어린이 탐험가님이에요!
+      </p>
+
+      <div class="bg-gradient-to-r from-amber-400 to-yellow-400 rounded-3xl p-6 shadow-inner border-4 border-amber-500 text-amber-950 mb-6">
+        <div class="text-xs font-black uppercase">최종 획득 점수</div>
+        <div id="result-score" class="text-6xl font-black my-1">0점</div>
+        <div id="result-count" class="text-sm font-black mt-2">맞힌 문제: 0개</div>
+      </div>
+
+      <div class="space-y-3">
+        <button onclick="startGame()" class="w-full py-4 bg-green-500 hover:bg-green-600 text-white font-black text-xl rounded-3xl shadow-[0_8px_0_#15803d] border-4 border-green-600">
+          🔄 다시 도전하기
+        </button>
+        <button onclick="switchMode('encyclopedia')" class="w-full py-3 bg-yellow-100 hover:bg-yellow-200 text-orange-950 font-black text-lg rounded-3xl border-3 border-orange-300">
+          📖 나라 도감 공부하기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 스크립트 로직 -->
+  <script>
+    // ---------------------------------------------------------------------------
+    // 🔥 Firebase Config (복사해 둔 firebaseConfig를 아래 객체에 붙여넣으세요)
+    // ---------------------------------------------------------------------------
+    const firebaseConfig = {
+      apiKey: "AIzaSyDXy5PZZI2UFEItH3vDRZEOp1P5A1MaqCY",
+      authDomain: "my-class-25f17.firebaseapp.com",
+      databaseURL: "https://my-class-25f17-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "my-class-25f17",
+      storageBucket: "my-class-25f17.firebasestorage.app",
+      messagingSenderId: "803570744189",
+      appId: "1:803570744189:web:f72cbe22da09f1fa6eea14",
+      measurementId: "G-5XRCBS4HKD"
+    };
+
+    let db = null;
+    try {
+      if (typeof firebase !== 'undefined') {
+        if (!firebase.apps.length) {
+          firebase.initializeApp(firebaseConfig);
+        }
+        db = firebase.database();
+      }
+    } catch (e) {
+      console.warn("Firebase Init notice:", e);
+    }
+
+    const COUNTRIES = [
+      { id: 'korea', name: '대한민국', initials: 'ㄷㅎㅁㄱ', continent: '아시아', food: '비빔밥, 김치, 불고기', landmark: 'N서울타워, 숭례문', animal: '호랑이, 무궁화' },
+      { id: 'usa', name: '미국', initials: 'ㅁㄱ', continent: '아메리카', food: '햄버거, 피자, 팝콘', landmark: '자유의 여신상, 백악관', animal: '흰머리수리' },
+      { id: 'china', name: '중국', initials: 'ㅈㄱ', continent: '아시아', food: '딤섬, 짜장면, 마라탕', landmark: '만리장성, 자금성', animal: '자이언트 판다' },
+      { id: 'japan', name: '일본', initials: 'ㅇㅂ', continent: '아시아', food: '초밥, 라멘, 타코야끼', landmark: '후지산, 도쿄타워', animal: '벚꽃, 일본원숭이' },
+      { id: 'uk', name: '영국', initials: 'ㅇㄱ', continent: '유럽', food: '피시 앤 칩스, 홍차', landmark: '빅벤, 타워 브리지', animal: '2층 버스, 근위병' },
+      { id: 'france', name: '프랑스', initials: 'ㅍㄹㅅ', continent: '유럽', food: '바게트, 마카롱, 크루아상', landmark: '에펠탑, 루브르 박물관', animal: '수탉, 붓꽃' },
+      { id: 'australia', name: '오스트레일리아', initials: 'ㅇㅅㅌㄹㅇㅇ', continent: '오세아니아', food: '미트파이, 바비큐', landmark: '시드니 오페라 하우스', animal: '캥거루, 코알라' },
+      { id: 'egypt', name: '이집트', initials: 'ㅇㅈㅌ', continent: '아프리카', food: '코샤리, 파라오 빵', landmark: '피라미드, 스핑크스', animal: '낙타, 사막' },
+      { id: 'brazil', name: '브라질', initials: 'ㅂㄹㅈ', continent: '아메리카', food: '슈라스코, 아사이볼', landmark: '구원자 예수상, 아마존 강', animal: '재규어, 축구' },
+      { id: 'canada', name: '캐나다', initials: 'ㅋㄴㄷ', continent: '아메리카', food: '메이플 시럽, 푸틴', landmark: '나이아가라 폭포', animal: '비버, 북극곰' },
+      { id: 'italy', name: '이탈리아', initials: 'ㅇㅌㄹㅇ', continent: '유럽', food: '피자, 파스타, 젤라또', landmark: '콜로세움, 피사의 사탑', animal: '곤돌라 배' },
+      { id: 'vietnam', name: '베트남', initials: 'ㅂㅌㄴ', continent: '아시아', food: '쌀국수, 반미 샌드위치', landmark: '하롱베이, 바나힐', animal: '농라 모자' },
+      { id: 'germany', name: '독일', initials: 'ㄷㅇ', continent: '유럽', food: '소시지, 프레첼', landmark: '노이슈반스타인 성', animal: '독수리, 자동차' },
+      { id: 'spain', name: '스페인', initials: 'ㅅㅍㅇ', continent: '유럽', food: '빠에야, 츄러스', landmark: '사그라다 파밀리아 성당', animal: '플라멩코, 투우' },
+      { id: 'india', name: '인도', initials: 'ㅇㄷ', continent: '아시아', food: '카레, 난 빵', landmark: '타지마할, 갠지스 강', animal: '뱅골 호랑이, 코끼리' },
+      { id: 'mexico', name: '멕시코', initials: 'ㅁㅅㅋ', continent: '아메리카', food: '타코, 퀘사디아', landmark: '치첸잇사 피라미드', animal: '선인장, 솜브레로' },
+      { id: 'greece', name: '그리스', initials: 'ㄱㄹㅅ', continent: '유럽', food: '그릭 요거트, 올리브', landmark: '파르테논 신전, 산토리니', animal: '올림픽의 고향' },
+      { id: 'switzerland', name: '스위스', initials: 'ㅅㅇㅅ', continent: '유럽', food: '치즈 퐁듀, 초콜릿', landmark: '알프스 산맥, 마터호른', animal: '요들송, 시계' }
+    ];
+
+    let currentQuizList = [];
+    let currentIndex = 0;
+    let score = 0;
+    let correctCount = 0;
+    let timer = null;
+    let timeLeft = 60;
+    let userNickname = localStorage.getItem('world_quiz_nick') || '';
+
+    // URL ?board=1 check for Classroom TV Mode
+    const isTvMode = new URLSearchParams(window.location.search).get('board') === '1';
+
+    window.addEventListener('DOMContentLoaded', () => {
+      if (isTvMode) {
+        document.getElementById('app-container').classList.add('hidden');
+        document.getElementById('screen-tv').classList.remove('hidden');
+        initLeaderboardListener();
+      } else {
+        if (userNickname) {
+          document.getElementById('nickname-input').value = userNickname;
+        }
+        renderEncyclopedia();
+        initLeaderboardListener();
+      }
+    });
+
+    function setPresetNickname(val) {
+      document.getElementById('nickname-input').value = val;
+    }
+
+    // Web Audio Synthesizer
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function playBeep(freq, duration) {
+      try {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    function switchMode(m) {
+      if (timer) clearInterval(timer);
+      document.getElementById('screen-start').classList.add('hidden');
+      document.getElementById('screen-quiz').classList.add('hidden');
+      document.getElementById('screen-encyclopedia').classList.add('hidden');
+
+      if (m === 'speed') {
+        document.getElementById('screen-start').classList.remove('hidden');
+      } else if (m === 'practice') {
+        startPractice();
+      } else if (m === 'encyclopedia') {
+        document.getElementById('screen-encyclopedia').classList.remove('hidden');
+      }
+    }
+
+    function startGame() {
+      const inputVal = document.getElementById('nickname-input').value.trim();
+      userNickname = inputVal || ('탐험가' + Math.floor(Math.random() * 900 + 100));
+      localStorage.setItem('world_quiz_nick', userNickname);
+
+      score = 0;
+      correctCount = 0;
+      timeLeft = 60;
+      document.getElementById('score-val').innerText = '0';
+      document.getElementById('timer-val').innerText = '60';
+
+      currentQuizList = [...COUNTRIES].sort(() => Math.random() - 0.5);
+      currentIndex = 0;
+
+      document.getElementById('screen-start').classList.add('hidden');
+      document.getElementById('modal-result').classList.add('hidden');
+      document.getElementById('screen-quiz').classList.remove('hidden');
+
+      renderQuizQuestion();
+
+      if (timer) clearInterval(timer);
+      timer = setInterval(() => {
+        timeLeft--;
+        document.getElementById('timer-val').innerText = timeLeft;
+        if (timeLeft <= 10 && timeLeft > 0) playBeep(800, 0.08);
+        if (timeLeft <= 0) {
+          clearInterval(timer);
+          endGame();
+        }
+      }, 1000);
+    }
+
+    function startPractice() {
+      score = 0;
+      currentQuizList = [...COUNTRIES].sort(() => Math.random() - 0.5);
+      currentIndex = 0;
+      document.getElementById('screen-start').classList.add('hidden');
+      document.getElementById('screen-quiz').classList.remove('hidden');
+      renderQuizQuestion();
+    }
+
+    function renderQuizQuestion() {
+      const country = currentQuizList[currentIndex % currentQuizList.length];
+      document.getElementById('quiz-continent').innerText = `🌏 ${country.continent} 대륙`;
+      document.getElementById('hint-food').innerText = country.food;
+      document.getElementById('hint-landmark').innerText = country.landmark;
+      document.getElementById('hint-animal').innerText = country.animal;
+
+      const consonantBox = document.getElementById('consonant-boxes');
+      consonantBox.innerHTML = '';
+      Array.from(country.initials).forEach(c => {
+        const box = document.createElement('div');
+        box.className = 'w-16 h-22 sm:w-24 sm:h-30 bg-blue-50 border-4 border-blue-300 rounded-3xl flex items-center justify-center shadow-inner select-none';
+        box.innerHTML = `<span class="text-4xl sm:text-6xl font-black text-blue-600">${c}</span>`;
+        consonantBox.appendChild(box);
+      });
+
+      // 선택 가능한 4개 나라 단어 버튼 생성
+      const choices = [country.name];
+      const otherCountries = COUNTRIES.filter(c => c.name !== country.name);
+      const shuffledOthers = [...otherCountries].sort(() => Math.random() - 0.5);
+      shuffledOthers.slice(0, 3).forEach(o => choices.push(o.name));
+      choices.sort(() => Math.random() - 0.5);
+
+      const choiceContainer = document.getElementById('choice-buttons');
+      choiceContainer.innerHTML = '';
+      const colorStyles = [
+        'bg-emerald-50 text-emerald-950 border-emerald-400 shadow-[0_4px_0_#10b981] hover:bg-emerald-500 hover:text-white',
+        'bg-blue-50 text-blue-950 border-blue-400 shadow-[0_4px_0_#3b82f6] hover:bg-blue-500 hover:text-white',
+        'bg-amber-50 text-amber-950 border-amber-400 shadow-[0_4px_0_#f59e0b] hover:bg-amber-500 hover:text-white',
+        'bg-rose-50 text-rose-950 border-rose-400 shadow-[0_4px_0_#f43f5e] hover:bg-rose-500 hover:text-white'
+      ];
+
+      choices.forEach((c, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `py-3 px-3 border-4 font-black text-lg sm:text-2xl rounded-2xl transition-all transform active:scale-95 cursor-pointer ${colorStyles[idx % colorStyles.length]}`;
+        btn.innerText = c;
+        btn.onclick = () => {
+          playBeep(600, 0.08);
+          document.getElementById('answer-input').value = c;
+          submitAnswer();
+        };
+        choiceContainer.appendChild(btn);
+      });
+
+      document.getElementById('answer-input').value = '';
+      document.getElementById('quiz-feedback').className = 'hidden';
+    }
+
+    function submitAnswer(e) {
+      if (e) e.preventDefault();
+      const userAns = document.getElementById('answer-input').value.trim();
+      const country = currentQuizList[currentIndex % currentQuizList.length];
+      const feedback = document.getElementById('quiz-feedback');
+
+      if (userAns === country.name) {
+        playBeep(1000, 0.2);
+        score += 10;
+        correctCount++;
+        document.getElementById('score-val').innerText = score;
+
+        feedback.innerText = '🎉 정답입니다! +10점!';
+        feedback.className = 'w-full bg-green-500 text-white font-black text-xl text-center py-3 rounded-2xl my-2 border-4 border-green-600 animate-bounce block';
+
+        setTimeout(() => {
+          currentIndex++;
+          renderQuizQuestion();
+        }, 1000);
+      } else {
+        playBeep(300, 0.3);
+        feedback.innerText = `아쉬워요! 정답은 [ ${country.name} ] 입니다! 💡`;
+        feedback.className = 'w-full bg-red-500 text-white font-black text-lg text-center py-3 rounded-2xl my-2 border-4 border-red-600 block';
+
+        setTimeout(() => {
+          currentIndex++;
+          renderQuizQuestion();
+        }, 1500);
+      }
+    }
+
+    function endGame() {
+      document.getElementById('screen-quiz').classList.add('hidden');
+      document.getElementById('result-score').innerText = `${score}점`;
+      document.getElementById('result-count').innerText = `맞힌 문제: ${correctCount}개`;
+      document.getElementById('modal-result').classList.remove('hidden');
+
+      try {
+        confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+      } catch (e) {}
+
+      // Push score to Firebase Realtime DB under /scores { name, score, time }
+      saveScoreToFirebase(userNickname, score);
+    }
+
+    function saveScoreToFirebase(name, scoreVal) {
+      const scoreObj = {
+        name: name || '익명 탐험가',
+        score: scoreVal,
+        time: Date.now()
+      };
+
+      // Local fallback
+      try {
+        const local = JSON.parse(localStorage.getItem('quiz_scores_local') || '[]');
+        local.push(scoreObj);
+        localStorage.setItem('quiz_scores_local', JSON.stringify(local));
+      } catch (e) {}
+
+      // Push to Firebase Realtime DB /scores
+      if (db) {
+        try {
+          db.ref('scores').push(scoreObj);
+        } catch (e) {
+          console.warn('Firebase push error:', e);
+        }
+      }
+    }
+
+    function initLeaderboardListener() {
+      const defaultSeed = [
+        { name: '초코송이', score: 140, time: Date.now() - 3600000 },
+        { name: '나라박사', score: 120, time: Date.now() - 1800000 },
+        { name: '민들레', score: 110, time: Date.now() - 900000 },
+        { name: '우주탐험가', score: 90, time: Date.now() - 300000 }
+      ];
+
+      function renderScores(scoresList) {
+        scoresList.sort((a, b) => b.score - a.score || a.time - b.time);
+        const top10 = scoresList.slice(0, 10);
+
+        if (isTvMode) {
+          // Render TV Dashboard
+          if (top10[0]) {
+            document.getElementById('tv-name-1').innerText = top10[0].name;
+            document.getElementById('tv-score-1').innerText = `${top10[0].score}점`;
+            document.getElementById('tv-ticker').innerText = `🎉 [${top10[0].name}] 님이 ${top10[0].score}점으로 전교 1위 챔피언 등극! 👑`;
+          }
+          if (top10[1]) {
+            document.getElementById('tv-name-2').innerText = top10[1].name;
+            document.getElementById('tv-score-2').innerText = `${top10[1].score}점`;
+          }
+          if (top10[2]) {
+            document.getElementById('tv-name-3').innerText = top10[2].name;
+            document.getElementById('tv-score-3').innerText = `${top10[2].score}점`;
+          }
+
+          const tvGrid = document.getElementById('tv-rest-grid');
+          tvGrid.innerHTML = '';
+          top10.slice(3).forEach((item, idx) => {
+            const div = document.createElement('div');
+            div.className = 'bg-yellow-50 border-3 border-amber-200 p-3.5 rounded-2xl flex items-center justify-between font-black';
+            div.innerHTML = `<span class="text-amber-900">${idx + 4}위: ${item.name}</span><span class="text-orange-600">${item.score}점</span>`;
+            tvGrid.appendChild(div);
+          });
+        } else {
+          // Render Main App Leaderboard
+          if (top10[0]) {
+            document.getElementById('spotlight-name').innerText = top10[0].name;
+            document.getElementById('spotlight-score').innerText = `${top10[0].score}점`;
+          }
+
+          const container = document.getElementById('leaderboard-list');
+          container.innerHTML = '';
+
+          top10.forEach((item, idx) => {
+            const rank = idx + 1;
+            const div = document.createElement('div');
+            let badge = `<span class="w-8 h-8 bg-gray-100 text-gray-700 rounded-xl font-black text-sm flex items-center justify-center border-2 border-gray-200">${rank}</span>`;
+            let bgClass = 'bg-yellow-50/50 border-gray-200';
+
+            if (rank === 1) {
+              badge = `<span class="bg-amber-400 text-amber-950 px-3 py-1 rounded-2xl font-black text-sm border-3 border-amber-500 shadow-sm animate-pulse">1위 👑</span>`;
+              bgClass = 'bg-amber-50 border-amber-400 shadow-md scale-[1.01]';
+            } else if (rank === 2) {
+              badge = `<span class="bg-slate-200 text-slate-800 px-3 py-1 rounded-2xl font-black text-sm border-2 border-slate-300">2위 🥈</span>`;
+            } else if (rank === 3) {
+              badge = `<span class="bg-amber-100 text-amber-900 px-3 py-1 rounded-2xl font-black text-sm border-2 border-amber-300">3위 🥉</span>`;
+            }
+
+            const isMe = item.name === userNickname;
+            div.className = `flex items-center justify-between p-3.5 sm:p-4 rounded-2xl border-3 transition-all ${bgClass} ${isMe ? 'ring-4 ring-orange-400 font-bold' : ''}`;
+            div.innerHTML = `
+              <div class="flex items-center gap-3">
+                ${badge}
+                <span class="text-lg sm:text-xl font-black text-gray-900">${item.name} ${isMe ? '<span class="text-xs bg-orange-500 text-white px-2 py-0.5 rounded-lg">나</span>' : ''}</span>
+              </div>
+              <span class="text-xl sm:text-2xl font-black text-orange-600">${item.score}점</span>
+            `;
+            container.appendChild(div);
+          });
+        }
+      }
+
+      // Read local + firebase
+      function fetchAndRender() {
+        let local = [];
+        try {
+          local = JSON.parse(localStorage.getItem('quiz_scores_local') || '[]');
+        } catch (e) {}
+
+        if (db) {
+          db.ref('scores').orderByChild('score').limitToLast(50).on('value', snapshot => {
+            const fbScores = [];
+            if (snapshot.exists()) {
+              snapshot.forEach(child => {
+                const val = child.val();
+                if (val) fbScores.push(val);
+              });
+            }
+            renderScores([...defaultSeed, ...fbScores, ...local]);
+          }, err => {
+            renderScores([...defaultSeed, ...local]);
+          });
+        } else {
+          renderScores([...defaultSeed, ...local]);
+        }
+      }
+
+      fetchAndRender();
+    }
+
+    function renderEncyclopedia() {
+      const container = document.getElementById('encyclopedia-grid');
+      container.innerHTML = '';
+      COUNTRIES.forEach(c => {
+        const card = document.createElement('div');
+        card.className = 'bg-white rounded-3xl p-5 border-4 border-gray-200 shadow-md hover:border-green-400 transition flex flex-col justify-between';
+        card.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-2xl font-black text-gray-900">${c.name}</span>
+              <span class="px-3 py-1 bg-green-100 text-green-800 rounded-xl font-black text-xs border border-green-300">${c.continent}</span>
+            </div>
+            <div class="space-y-2 text-xs font-bold text-gray-700">
+              <div class="bg-orange-50 p-2.5 rounded-xl border border-orange-200">
+                <span class="text-orange-600 font-black">🍔 대표 음식:</span> ${c.food}
+              </div>
+              <div class="bg-indigo-50 p-2.5 rounded-xl border border-indigo-200">
+                <span class="text-indigo-600 font-black">🗽 명소 & 문화:</span> ${c.landmark}
+              </div>
+              <div class="bg-red-50 p-2.5 rounded-xl border border-red-200">
+                <span class="text-red-600 font-black">🐯 동물 & 상징:</span> ${c.animal}
+              </div>
+            </div>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function speakHint() {
+      const country = currentQuizList[currentIndex % currentQuizList.length];
+      if (!country || !('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      const text = `초성 힌트는 ${country.initials}. 대표 음식은 ${country.food}. 대표 명소는 ${country.landmark}`;
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'ko-KR';
+      utterance.rate = 0.9;
+      window.speechSynthesis.speak(utterance);
+    }
+  </script>
+</body>
+</html>
